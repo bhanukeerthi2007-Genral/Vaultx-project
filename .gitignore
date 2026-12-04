@@ -1,0 +1,16 @@
+# Personal vault data
+data/vault.dat
+data/files/*
+data/notes/*
+data/temp/*
+data/export/*
+
+# Build files
+*.o
+*.obj
+*.pdb
+*.ilk
+
+# Temporary files
+*.tmp
+*.log
