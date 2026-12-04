@@ -1,10 +1,5 @@
 
 
-# Build files
-*.o
-*.obj
-*.pdb
-*.ilk
 
 # Temporary files
 *.tmp
