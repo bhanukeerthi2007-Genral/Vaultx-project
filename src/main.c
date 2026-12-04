@@ -2,11 +2,13 @@
 #include <stdio.h>
 #include <string.h>
 #include <openssl/crypto.h>
-#include "password_manager.h"   
+
+#include "password_manager.h"
 #include "auth_store.h"
 #include "file_locker.h"
 #include "password_generator.h"
 #include "secure_notes.h"
+
 #define INPUT_SIZE 1024
 
 void clear_input(void)
@@ -22,21 +24,30 @@ void remove_newline(char *text)
     text[strcspn(text, "\r\n")] = '\0';
 }
 
+int read_password(const char *prompt, char password[INPUT_SIZE])
+{
+    printf("%s", prompt);
+
+    if (!fgets(password, INPUT_SIZE, stdin))
+        return 0;
+
+    remove_newline(password);
+    return 1;
+}
+
 void file_locker_menu(const unsigned char *vek)
 {
     char choice[20];
-    char source[INPUT_SIZE];
-    char stored[INPUT_SIZE];
-    char destination[INPUT_SIZE];
 
     while (1)
     {
         printf("\n===== PRIVATE FILE LOCKER =====\n");
-        printf("1. Import and encrypt file\n");
-        printf("2. List stored files\n");
-        printf("3. Decrypt and export file\n");
-        printf("4. Delete encrypted file\n");
-        printf("5. Back to main menu\n");
+        printf("1. Drag and drop file to encrypt\n");
+        printf("2. List encrypted files\n");
+        printf("3. Select and open encrypted file\n");
+        printf("4. Select and decrypt/export file\n");
+        printf("5. Select and delete encrypted file\n");
+        printf("6. Back to main menu\n");
         printf("Enter choice: ");
 
         if (!fgets(choice, sizeof(choice), stdin))
@@ -46,12 +57,7 @@ void file_locker_menu(const unsigned char *vek)
 
         if (strcmp(choice, "1") == 0)
         {
-            printf("Enter source file path: ");
-            if (fgets(source, sizeof(source), stdin))
-            {
-                remove_newline(source);
-                import_file(source, vek);
-            }
+            import_file_prompt(vek);
         }
         else if (strcmp(choice, "2") == 0)
         {
@@ -59,31 +65,17 @@ void file_locker_menu(const unsigned char *vek)
         }
         else if (strcmp(choice, "3") == 0)
         {
-            printf("Enter encrypted filename: ");
-            if (!fgets(stored, sizeof(stored), stdin))
-                continue;
-
-            remove_newline(stored);
-
-            printf("Enter destination path: ");
-            if (!fgets(destination, sizeof(destination), stdin))
-                continue;
-
-            remove_newline(destination);
-
-            export_file(stored, destination, vek);
+            select_and_open_file(vek);
         }
         else if (strcmp(choice, "4") == 0)
         {
-            printf("Enter encrypted filename: ");
-
-            if (fgets(stored, sizeof(stored), stdin))
-            {
-                remove_newline(stored);
-                delete_stored_file(stored);
-            }
+            select_and_export_file(vek);
         }
         else if (strcmp(choice, "5") == 0)
+        {
+            select_and_delete_file();
+        }
+        else if (strcmp(choice, "6") == 0)
         {
             break;
         }
@@ -156,27 +148,88 @@ void password_generator_menu(void)
     generate_password(length, upper, lower, numbers, symbols);
 }
 
+void recovery_setup_menu(void)
+{
+    char master_password[INPUT_SIZE] = {0};
+    char recovery_password[INPUT_SIZE] = {0};
+    char confirm_password[INPUT_SIZE] = {0};
+
+    if (vault_has_recovery("data/vault.dat"))
+    {
+        printf("\nA recovery password is already configured.\n");
+        goto cleanup;
+    }
+
+    printf("\n===== SET UP RECOVERY PASSWORD =====\n");
+    printf("Your recovery password must be at least 12 characters.\n");
+    printf("It must be different from your master password.\n");
+
+    if (!read_password("Enter current master password: ", master_password))
+        goto cleanup;
+
+    if (!read_password("Create recovery password: ", recovery_password))
+        goto cleanup;
+
+    if (!read_password("Confirm recovery password: ", confirm_password))
+        goto cleanup;
+
+    if (strlen(recovery_password) < 12)
+    {
+        printf("Recovery password must contain at least 12 characters.\n");
+        goto cleanup;
+    }
+
+    if (strcmp(recovery_password, confirm_password) != 0)
+    {
+        printf("Recovery passwords do not match.\n");
+        goto cleanup;
+    }
+
+    if (strcmp(master_password, recovery_password) == 0)
+    {
+        printf("Recovery password must differ from master password.\n");
+        goto cleanup;
+    }
+
+    if (add_recovery_password(
+            "data/vault.dat",
+            master_password,
+            recovery_password))
+    {
+        printf("\nRecovery password configured successfully!\n");
+        printf("Keep it somewhere safe and private.\n");
+    }
+    else
+    {
+        printf("\nRecovery setup failed. Your original vault should remain available.\n");
+        printf("Check your password and available disk space.\n");
+    }
+
+cleanup:
+    OPENSSL_cleanse(master_password, sizeof(master_password));
+    OPENSSL_cleanse(recovery_password, sizeof(recovery_password));
+    OPENSSL_cleanse(confirm_password, sizeof(confirm_password));
+}
+
 int main(void)
 {
-    char password[INPUT_SIZE];
+    char password[INPUT_SIZE] = {0};
     char choice[20];
 
-    unsigned char vek[VEK_SIZE];
+    unsigned char vek[VEK_SIZE] = {0};
 
     printf("================================\n");
     printf("          VAULTX\n");
     printf("================================\n");
 
-    printf("Enter your master password: ");
-
-    if (!fgets(password, sizeof(password), stdin))
+    if (!read_password(
+            "Enter master password or recovery password: ",
+            password))
         return 1;
-
-    remove_newline(password);
 
     if (!unlock_vault("data/vault.dat", password, vek))
     {
-        printf("Incorrect password or vault error.\n");
+        printf("\nIncorrect password or vault error.\n");
         OPENSSL_cleanse(password, sizeof(password));
         return 1;
     }
@@ -192,7 +245,7 @@ int main(void)
         printf("2. Private File Locker\n");
         printf("3. Secure Notes\n");
         printf("4. Password Generator\n");
-        printf("5. Security Centre\n");
+        printf("5. Set up Recovery Password\n");
         printf("6. Exit\n");
         printf("Enter choice: ");
 
@@ -201,34 +254,23 @@ int main(void)
 
         remove_newline(choice);
 
-        if (strcmp(choice, "1")==0) {
+        if (strcmp(choice, "1") == 0)
             password_manager_menu(vek);
-        }
         else if (strcmp(choice, "2") == 0)
-        {
             file_locker_menu(vek);
-        }
         else if (strcmp(choice, "3") == 0)
-        {
             secure_notes_menu(vek);
-        }
         else if (strcmp(choice, "4") == 0)
-        {
             password_generator_menu();
-        }
         else if (strcmp(choice, "5") == 0)
-        {
-            printf("Security Centre is coming soon.\n");
-        }
+            recovery_setup_menu();
         else if (strcmp(choice, "6") == 0)
         {
             printf("\nLocking VaultX. Goodbye!\n");
             break;
         }
         else
-        {
             printf("Invalid choice. Try again.\n");
-        }
     }
 
     OPENSSL_cleanse(vek, sizeof(vek));

@@ -12,4 +12,14 @@ int unlock_vault(
     unsigned char vek[VEK_SIZE]
 );
 
+/* Check whether recovery password has been configured */
+int vault_has_recovery(const char *filename);
+
+/* Add recovery password to an existing vault */
+int add_recovery_password(
+    const char *filename,
+    const char *master_password,
+    const char *recovery_password
+);
+
 #endif
