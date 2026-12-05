@@ -1,1 +1,24 @@
+cat > .gitignore <<'EOF'
+# Ignore personal vault data
+data/*
+!data/files/
+!data/notes/
+!data/temp/
+!data/export/
 
+data/files/*
+data/notes/*
+data/temp/*
+data/export/*
+
+# Allow folder placeholders
+!data/files/.gitkeep
+!data/notes/.gitkeep
+!data/temp/.gitkeep
+!data/export/.gitkeep
+
+# Executables and temporary files
+*.exe
+*.tmp
+*.bak*
+EOF
