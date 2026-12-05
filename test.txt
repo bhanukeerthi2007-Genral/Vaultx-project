@@ -1,2 +1,0 @@
-This is my first VaultX encryption test.
-My secret file is protected!

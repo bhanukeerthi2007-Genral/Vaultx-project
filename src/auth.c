@@ -128,3 +128,23 @@ cleanup:
     EVP_CIPHER_CTX_free(ctx);
     return ok;
 }
+int derive_recovery_key(
+    const char *answers,
+    const unsigned char salt[SALT_SIZE],
+    unsigned char recovery_key[MASTER_KEY_SIZE])
+{
+    if (!answers || strlen(answers) < 3)
+        return 0;
+
+    return argon2id_hash_raw(
+        3,
+        65536,
+        1,
+        answers,
+        strlen(answers),
+        salt,
+        SALT_SIZE,
+        recovery_key,
+        MASTER_KEY_SIZE
+    ) == ARGON2_OK;
+}

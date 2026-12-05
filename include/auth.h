@@ -23,13 +23,19 @@ int wrap_vek(
     unsigned char wrapped_vek[VEK_SIZE],
     unsigned char tag[TAG_SIZE]
 );
-
 int unwrap_vek(
     const unsigned char wrapped_vek[VEK_SIZE],
     const unsigned char master_key[MASTER_KEY_SIZE],
     const unsigned char nonce[NONCE_SIZE],
     const unsigned char tag[TAG_SIZE],
     unsigned char vek[VEK_SIZE]
+);
+
+/* Derive a recovery key from security answers */
+int derive_recovery_key(
+    const char *answers,
+    const unsigned char salt[SALT_SIZE],
+    unsigned char recovery_key[MASTER_KEY_SIZE]
 );
 
 #endif
